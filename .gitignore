@@ -26,3 +26,6 @@ backend/uploads/*
 # Operating system
 .DS_Store
 Thumbs.db
+# Production secrets and local backups
+.env.production
+backups/
