@@ -1,4 +1,4 @@
-# CollabCAD
+# CAD project
 
 **A collaborative 3D engineering design review platform**
 
