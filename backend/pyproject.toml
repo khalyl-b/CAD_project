@@ -1,0 +1,14 @@
+[project]
+name = "collabcad-backend"
+version = "0.1.0"
+description = "FastAPI backend for CollabCAD"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
