@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 
 import { useAuthStore } from '../stores/authStore'
 
@@ -14,10 +14,10 @@ export function AppHeader() {
 
   return (
     <header className="app-header">
-      <div>
+      <Link className="brand-link" to="/projects" aria-label="CollabCAD projects">
         <span className="brand-mark" aria-hidden="true">C</span>
         <span className="brand-name">CollabCAD</span>
-      </div>
+      </Link>
       <div className="header-actions">
         <span className="user-name">{user?.display_name}</span>
         <button className="button button-secondary" type="button" onClick={logout}>

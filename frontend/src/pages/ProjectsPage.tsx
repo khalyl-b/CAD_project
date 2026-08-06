@@ -1,6 +1,16 @@
+import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
+
+import { listProjects } from '../api/projectsApi'
 import { AppHeader } from '../components/AppHeader'
+import { ProjectCard } from '../components/projects/ProjectCard'
 
 export function ProjectsPage() {
+  const projectsQuery = useQuery({
+    queryKey: ['projects'],
+    queryFn: listProjects,
+  })
+
   return (
     <div className="app-shell">
       <AppHeader />
@@ -9,21 +19,39 @@ export function ProjectsPage() {
           <div>
             <p className="eyebrow">Workspace</p>
             <h1>Projects</h1>
-            <p className="muted">Project creation and model uploads are scheduled for Day 2.</p>
+            <p className="muted">Create a review project and add one 3D model.</p>
           </div>
-          <button className="button button-primary" type="button" disabled>
+          <Link className="button button-primary button-link" to="/projects/new">
             New project
-          </button>
+          </Link>
         </section>
 
-        <section className="empty-state">
-          <div className="empty-icon" aria-hidden="true">3D</div>
-          <h2>Authentication is working</h2>
-          <p>
-            This protected page is only available after registration or login. The project
-            dashboard will be implemented next.
-          </p>
-        </section>
+        {projectsQuery.isPending && <div className="panel-message">Loading projects…</div>}
+
+        {projectsQuery.isError && (
+          <div className="form-error page-error" role="alert">
+            Projects could not be loaded. Refresh the page and try again.
+          </div>
+        )}
+
+        {projectsQuery.data?.length === 0 && (
+          <section className="empty-state">
+            <div className="empty-icon" aria-hidden="true">3D</div>
+            <h2>No projects yet</h2>
+            <p>Create your first project, then upload a GLB or glTF engineering model.</p>
+            <Link className="button button-primary button-link empty-action" to="/projects/new">
+              Create first project
+            </Link>
+          </section>
+        )}
+
+        {projectsQuery.data && projectsQuery.data.length > 0 && (
+          <section className="project-grid" aria-label="Your projects">
+            {projectsQuery.data.map((project) => (
+              <ProjectCard key={project.id} project={project} />
+            ))}
+          </section>
+        )}
       </main>
     </div>
   )

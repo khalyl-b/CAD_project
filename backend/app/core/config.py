@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = Field(default=60, gt=0, le=1440)
     upload_directory: str = "uploads"
+    max_upload_size_bytes: int = Field(default=50 * 1024 * 1024, gt=0)
     frontend_url: str = "http://localhost:5173"
 
     model_config = SettingsConfigDict(
