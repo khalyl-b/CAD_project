@@ -1,47 +1,168 @@
 # CollabCAD
 
-**CollabCAD: A Collaborative 3D Engineering Design Review Platform**
+**A collaborative 3D engineering design review platform**
 
-The project now includes the Day 1 account system and the complete Day 2 project and model-upload workflow.
+CollabCAD lets engineers upload a 3D assembly, inspect individual parts, attach issues to exact points, measure distances and share a read-only review in a browser.
 
-## Current features
+**Release:** `v1.0.0`  
+**Live deployment:** `https://cad-project.duckdns.org`
 
-- Register, log in and log out
-- Create and list private projects
-- Open a project page
-- Update and delete projects through the API
-- Upload one `.glb` or `.gltf` file per project
-- Reject unsupported, empty and oversized uploads
-- Store uploads under random server-side filenames
-- Download model files only when logged in as the project owner
-- Display model details on the project page
-- Use the included original demo enclosure model
-- Persist users, projects and model records in PostgreSQL
-- Run database changes automatically during deployment
+![CollabCAD architecture](docs/architecture.svg)
 
-The interactive 3D viewer is scheduled for Day 3.
-
-## Project structure
+## What the application does
 
 ```text
-backend/                     FastAPI application, database models and tests
-frontend/                    React website
-frontend/public/demo-models  Original GLB demonstration model
-docs/                        Architecture, database and verification notes
-scripts/                     Oracle deployment, status and backup commands
+Register
+→ Create a project
+→ Upload a GLB or glTF model
+→ Inspect and select parts
+→ Add an issue to an exact point
+→ Refresh and recover the same marker
+→ Hide or isolate parts
+→ Measure between two points
+→ Create a read-only link
 ```
 
-## Local setup
+## Main features
 
-### 1. Create the environment file
+### 3D review
 
-From the repository root:
+- Rotate, move and zoom models
+- Automatically centre and fit different model sizes
+- Select and highlight individual parts
+- View part name, path, position, rotation, scale and geometry counts
+- Toggle the grid and wireframe view
+- Hide, show and isolate parts
+
+### Spatial issues
+
+- Click a model surface to place an issue
+- Store the exact point and surface direction
+- Link the issue to a stable part path
+- Store the camera position used during creation
+- Search and filter by status and priority
+- Resolve, reopen, edit and delete issues
+
+### Measurement
+
+- Select two surface points
+- Draw a line and show the distance
+- Use millimetres, centimetres, metres or inches
+- Fit the camera to a selected part
+
+### Sharing
+
+- Create read-only links
+- Add an optional expiry time
+- Revoke links
+- Let visitors inspect models, issues, parts and measurements without logging in
+- Keep upload and editing controls unavailable in the shared view
+
+## Architecture
+
+```text
+React + TypeScript  →  Caddy HTTPS  →  FastAPI  →  PostgreSQL
+                                              └→  Model storage
+```
+
+The Oracle deployment stores model files in a persistent Docker volume. The backend also includes an S3-compatible storage option for services such as AWS S3 or Cloudflare R2.
+
+More detail: [architecture](docs/architecture.md) and [database design](docs/database.md).
+
+## How spatial issues work
+
+1. A pointer click returns a point on the model surface.
+2. CollabCAD records that point in the displayed model's 3D space.
+3. The selected part is recorded using a repeatable scene path rather than a temporary browser ID.
+4. The surface direction and camera view are stored with the issue.
+5. The model is centred in the same way whenever it loads.
+6. Saved markers are rebuilt from the stored coordinates.
+
+For a local point \(\mathbf{p}_{local}\), the displayed world point is:
+
+\[
+\mathbf{p}_{world}=\mathbf{M}_{world}\mathbf{p}_{local}
+\]
+
+The two-point measurement uses:
+
+\[
+d=\sqrt{(x_2-x_1)^2+(y_2-y_1)^2+(z_2-z_1)^2}
+\]
+
+Measurements depend on the scale used when the model was exported.
+
+## Technology
+
+### Website
+
+- React
+- TypeScript
+- Vite
+- Three.js
+- React Three Fiber
+- Drei
+- React Router
+- TanStack Query
+- Zustand
+
+### Server
+
+- Python 3.12
+- FastAPI
+- SQLAlchemy 2
+- Alembic
+- PostgreSQL 17
+- Argon2 password hashing
+- Pytest
+
+### Hosting and delivery
+
+- Docker and Docker Compose
+- Caddy HTTPS
+- Oracle Cloud server
+- GitHub Actions
+- Optional S3-compatible model storage
+
+## Database
+
+The application stores:
+
+- users,
+- projects and measurement units,
+- model information,
+- spatial issues,
+- hashed read-only links.
+
+The essential issue coordinates use separate number columns. Secondary camera data uses JSONB in PostgreSQL.
+
+## Security decisions
+
+- Passwords are stored as Argon2 hashes.
+- Every private action checks project ownership on the server.
+- Raw read-only tokens are not stored in PostgreSQL.
+- Uploads have extension, supplied file type and size checks.
+- Stored model names are random.
+- Local model paths are kept inside the configured upload folder.
+- Public responses do not expose account emails, password data or storage paths.
+
+More detail: [security decisions](docs/security.md).
+
+## Local installation
+
+### Requirements
+
+- Python 3.12 or newer
+- Node.js 22
+- Docker Desktop
+
+### 1. Create local settings
 
 ```bash
 cp .env.example .env
 ```
 
-Replace `JWT_SECRET` with a random value:
+Replace `JWT_SECRET` with a strong value:
 
 ```bash
 python -c "import secrets; print(secrets.token_urlsafe(48))"
@@ -53,7 +174,7 @@ python -c "import secrets; print(secrets.token_urlsafe(48))"
 docker compose up -d database
 ```
 
-### 3. Start the backend
+### 3. Start the server
 
 ```bash
 cd backend
@@ -80,11 +201,9 @@ alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
-The backend runs at `http://localhost:8000`. Its API page is at `http://localhost:8000/docs`.
+API documentation: `http://localhost:8000/docs`
 
-### 4. Start the frontend
-
-In another terminal:
+### 4. Start the website
 
 ```bash
 cd frontend
@@ -111,7 +230,35 @@ npm run test:run
 npm run build
 ```
 
-## API endpoints
+Complete local release check:
+
+```bash
+./scripts/release-check.sh
+```
+
+The Day 7 package contains **61 backend tests** covering accounts, ownership, projects, uploads, issues, sharing and demo seeding.
+
+## Production deployment
+
+The production stack is defined in `docker-compose.prod.yml`.
+
+On the Oracle server:
+
+```bash
+cd ~/CAD_project
+./scripts/deploy.sh
+./scripts/verify-release.sh
+```
+
+To create the portfolio demonstration data:
+
+```bash
+./scripts/seed-demo.sh
+```
+
+Automatic deployment instructions: [GitHub to Oracle](docs/automatic-deployment.md).
+
+## API routes
 
 ```text
 Authentication
@@ -131,52 +278,41 @@ POST   /api/projects/{project_id}/models
 GET    /api/models/{model_id}
 GET    /api/models/{model_id}/file
 DELETE /api/models/{model_id}
+
+Issues
+GET    /api/projects/{project_id}/issues
+POST   /api/projects/{project_id}/issues
+GET    /api/issues/{issue_id}
+PATCH  /api/issues/{issue_id}
+DELETE /api/issues/{issue_id}
+
+Sharing
+POST   /api/projects/{project_id}/share-links
+GET    /api/projects/{project_id}/share-links
+DELETE /api/share-links/{share_link_id}
+GET    /api/shared/{token}
+GET    /api/shared/{token}/model
 ```
 
-All project and model endpoints require the logged-in user's bearer token. A user cannot view or modify another user's project by guessing its ID.
+## Known limitations
 
-## Upload rules
+- Only GLB and glTF are supported.
+- A glTF file that needs separate texture or binary files is not uploaded as one complete package.
+- Measurements depend on the model's exported scale.
+- CollabCAD reviews models but does not edit CAD geometry.
+- Part matching depends on stable names and scene order.
+- Very large models may need compression or simpler geometry.
+- Real-time multi-user updates are not included.
+- Login tokens use browser local storage in this demonstration.
 
-- Supported extensions: `.glb` and `.gltf`
-- Maximum size: 50 MB by default
-- One active model per project during the first release
-- Uploaded files are stored under random UUID filenames
-- The original filename is kept only as display information
-- The upload folder is not exposed as a public directory
+## Portfolio material
 
-## Demo model
+Use these files after the live deployment is updated:
 
-`frontend/public/demo-models/collabcad-enclosure.glb` is an original low-poly engineering enclosure assembled from eight named parts:
+- [screenshot instructions](docs/screenshots/README.md)
+- [demonstration video script](docs/demo-video-script.md)
+- [release checklist](docs/release-checklist.md)
 
-- Enclosure base
-- Front panel
-- Rear panel
-- Main PCB
-- USB connector
-- Power connector
-- Battery
-- Enclosure lid
+## Model attribution
 
-The model was created specifically for this repository and is released under the same MIT terms stated in its accompanying `LICENSE.txt`.
-
-## Oracle deployment
-
-The production deployment remains compatible with the Oracle setup already created. The backend container runs `alembic upgrade head` before starting, so the Day 2 tables are added automatically when the updated version is deployed.
-
-After pushing the updated files to GitHub, run on the Oracle server:
-
-```bash
-cd ~/CAD_project
-git pull
-./scripts/deploy.sh
-```
-
-Then check:
-
-```bash
-./scripts/status.sh
-```
-
-## Security note
-
-The demonstration stores the access token in browser local storage. A later production hardening stage should move sessions into secure HTTP-only cookies. File inspection is currently based on extension and upload size; deeper file-content checks belong to the planned security-hardening stage.
+The included enclosure model was created specifically for CollabCAD. Its attribution and use terms are stored in `frontend/public/demo-models/LICENSE.txt`.

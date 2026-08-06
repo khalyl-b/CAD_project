@@ -1,19 +1,25 @@
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Response, status
+from fastapi import APIRouter, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.api.dependencies import CurrentUser, DbSession
+from app.core.errors import raise_api_error
 from app.models.project import Project
-from app.schemas.project import ProjectCreate, ProjectResponse, ProjectUpdate
+from app.schemas.project import (
+    UNIT_SCALE_TO_METRES,
+    ProjectCreate,
+    ProjectResponse,
+    ProjectUpdate,
+)
 from app.services.model_storage import delete_stored_model
 
 router = APIRouter()
 
 
 def project_query():
-    return select(Project).options(selectinload(Project.model_files))
+    return select(Project).options(selectinload(Project.model_files), selectinload(Project.issues))
 
 
 def get_owned_project(project_id: UUID, user_id: UUID, db: DbSession) -> Project:
@@ -21,9 +27,10 @@ def get_owned_project(project_id: UUID, user_id: UUID, db: DbSession) -> Project
         project_query().where(Project.id == project_id, Project.owner_id == user_id)
     )
     if project is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Project not found",
+        raise_api_error(
+            status.HTTP_404_NOT_FOUND,
+            "PROJECT_NOT_FOUND",
+            "The requested project does not exist.",
         )
     return project
 
@@ -54,6 +61,8 @@ def create_project(
         owner_id=current_user.id,
         name=payload.name,
         description=payload.description,
+        model_unit=payload.model_unit,
+        unit_scale_to_metres=UNIT_SCALE_TO_METRES[payload.model_unit],
     )
     db.add(project)
     db.commit()
@@ -79,6 +88,9 @@ def update_project(
 ) -> Project:
     project = get_owned_project(project_id, current_user.id, db)
     changes = payload.model_dump(exclude_unset=True)
+    if "model_unit" in changes:
+        project.model_unit = changes.pop("model_unit")
+        project.unit_scale_to_metres = UNIT_SCALE_TO_METRES[project.model_unit]
     for field, value in changes.items():
         setattr(project, field, value)
     db.commit()

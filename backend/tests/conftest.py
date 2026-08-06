@@ -4,7 +4,7 @@ from pathlib import Path
 
 TEST_DATABASE_PATH = Path(__file__).parent / "test.db"
 TEST_UPLOAD_DIRECTORY = Path(__file__).parent / "test-uploads"
-os.environ["DATABASE_URL"] = f"sqlite+pysqlite:///{TEST_DATABASE_PATH}"
+os.environ.setdefault("DATABASE_URL", f"sqlite+pysqlite:///{TEST_DATABASE_PATH}")
 os.environ["JWT_SECRET"] = "test-secret-that-is-longer-than-thirty-two-characters"
 os.environ["JWT_ALGORITHM"] = "HS256"
 os.environ["ACCESS_TOKEN_EXPIRE_MINUTES"] = "60"
@@ -20,8 +20,10 @@ from app import models  # noqa: F401
 from app.db.base import Base
 from app.db.session import SessionLocal, engine
 from app.main import app
+from app.models.issue import Issue
 from app.models.model_file import ModelFile
 from app.models.project import Project
+from app.models.share_link import ShareLink
 from app.models.user import User
 
 
@@ -32,13 +34,16 @@ def database_schema():
     yield
     Base.metadata.drop_all(bind=engine)
     engine.dispose()
-    TEST_DATABASE_PATH.unlink(missing_ok=True)
+    if os.environ["DATABASE_URL"].startswith("sqlite"):
+        TEST_DATABASE_PATH.unlink(missing_ok=True)
     shutil.rmtree(TEST_UPLOAD_DIRECTORY, ignore_errors=True)
 
 
 @pytest.fixture(autouse=True)
 def clean_database():
     with SessionLocal() as session:
+        session.execute(delete(ShareLink))
+        session.execute(delete(Issue))
         session.execute(delete(ModelFile))
         session.execute(delete(Project))
         session.execute(delete(User))

@@ -285,3 +285,53 @@ def test_included_demo_model_uploads(client: TestClient):
 
     assert response.status_code == 201
     assert response.json()["file_size_bytes"] == demo_path.stat().st_size
+
+
+def test_project_defaults_to_millimetres(client: TestClient):
+    headers = create_account(client)
+    response = create_project(client, headers)
+
+    assert response.status_code == 201
+    assert response.json()["model_unit"] == "millimetres"
+    assert response.json()["unit_scale_to_metres"] == 0.001
+
+
+def test_update_project_model_units(client: TestClient):
+    headers = create_account(client)
+    project_id = create_project(client, headers).json()["id"]
+
+    response = client.patch(
+        f"/api/projects/{project_id}",
+        headers=headers,
+        json={"model_unit": "inches"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["model_unit"] == "inches"
+    assert response.json()["unit_scale_to_metres"] == 0.0254
+
+
+def test_reject_invalid_project_model_unit(client: TestClient):
+    headers = create_account(client)
+    project_id = create_project(client, headers).json()["id"]
+
+    response = client.patch(
+        f"/api/projects/{project_id}",
+        headers=headers,
+        json={"model_unit": "feet"},
+    )
+
+    assert response.status_code == 422
+
+
+def test_upload_rejects_mismatched_mime_type(client: TestClient):
+    headers = create_account(client)
+    project_id = create_project(client, headers).json()["id"]
+
+    response = client.post(
+        f"/api/projects/{project_id}/models",
+        headers=headers,
+        files={"file": ("enclosure.glb", b"glTFdemo", "image/png")},
+    )
+
+    assert response.status_code == 400

@@ -10,3 +10,11 @@ export async function uploadModel(projectId: string, file: File): Promise<ModelF
   })
   return response.data
 }
+
+export async function getModelFileBlob(modelId: string): Promise<Blob> {
+  const response = await api.get<Blob>(`/models/${modelId}/file`, {
+    responseType: 'blob',
+    timeout: 120_000,
+  })
+  return response.data
+}

@@ -1,12 +1,22 @@
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+ModelUnit = Literal["millimetres", "centimetres", "metres", "inches"]
+UNIT_SCALE_TO_METRES: dict[str, float] = {
+    "millimetres": 0.001,
+    "centimetres": 0.01,
+    "metres": 1.0,
+    "inches": 0.0254,
+}
 
 
 class ProjectCreate(BaseModel):
     name: str = Field(min_length=1, max_length=160)
     description: str | None = Field(default=None, max_length=4000)
+    model_unit: ModelUnit = "millimetres"
 
     @field_validator("name")
     @classmethod
@@ -28,6 +38,7 @@ class ProjectCreate(BaseModel):
 class ProjectUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=160)
     description: str | None = Field(default=None, max_length=4000)
+    model_unit: ModelUnit | None = None
 
     @field_validator("name")
     @classmethod
@@ -64,6 +75,8 @@ class ProjectResponse(BaseModel):
     id: UUID
     name: str
     description: str | None
+    model_unit: ModelUnit
+    unit_scale_to_metres: float
     created_at: datetime
     updated_at: datetime
     model: ModelFileResponse | None

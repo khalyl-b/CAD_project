@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
-import axios from 'axios'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 
 import { getCurrentUser, loginUser } from '../api/authApi'
+import { getApiErrorMessage } from '../api/errors'
 import { useAuthStore } from '../stores/authStore'
 
 interface LocationState {
@@ -18,6 +18,11 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [sessionMessage] = useState(() => {
+    const message = sessionStorage.getItem('collabcad-session-message') ?? ''
+    sessionStorage.removeItem('collabcad-session-message')
+    return message
+  })
 
   if (accessToken) {
     return <Navigate to="/projects" replace />
@@ -38,11 +43,7 @@ export function LoginPage() {
       navigate(state?.from?.pathname ?? '/projects', { replace: true })
     } catch (caughtError) {
       useAuthStore.getState().clearSession()
-      if (axios.isAxiosError(caughtError)) {
-        setError(caughtError.response?.data?.detail ?? 'Unable to log in. Please try again.')
-      } else {
-        setError('Unable to log in. Please try again.')
-      }
+      setError(getApiErrorMessage(caughtError, 'Unable to log in. Please try again.'))
     } finally {
       setIsSubmitting(false)
     }
@@ -55,6 +56,7 @@ export function LoginPage() {
         <p className="eyebrow">Collaborative engineering review</p>
         <h1 id="login-heading">Log in to CollabCAD</h1>
         <p className="muted">Access your engineering model review projects.</p>
+        {sessionMessage ? <div className="form-notice" role="status">{sessionMessage}</div> : null}
 
         <form onSubmit={handleSubmit} className="auth-form">
           <label>

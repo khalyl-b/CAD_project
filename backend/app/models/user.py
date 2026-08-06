@@ -8,7 +8,9 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 
 if TYPE_CHECKING:
+    from app.models.issue import Issue
     from app.models.project import Project
+    from app.models.share_link import ShareLink
 
 
 class User(Base):
@@ -26,6 +28,16 @@ class User(Base):
 
     projects: Mapped[list["Project"]] = relationship(
         back_populates="owner",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    authored_issues: Mapped[list["Issue"]] = relationship(
+        back_populates="author",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    created_share_links: Mapped[list["ShareLink"]] = relationship(
+        back_populates="creator",
         cascade="all, delete-orphan",
         passive_deletes=True,
     )

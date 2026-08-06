@@ -1,10 +1,11 @@
 from typing import Annotated
 
 import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
+from app.core.errors import raise_api_error
 from app.core.security import decode_access_token
 from app.db.session import get_db
 from app.models.user import User
@@ -18,20 +19,24 @@ def get_current_user(
     token: Annotated[str, Depends(oauth2_scheme)],
     db: DbSession,
 ) -> User:
-    credentials_error = HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Could not validate credentials",
-        headers={"WWW-Authenticate": "Bearer"},
-    )
-
     try:
         user_id = decode_access_token(token)
-    except jwt.InvalidTokenError as exc:
-        raise credentials_error from exc
+    except jwt.InvalidTokenError:
+        raise_api_error(
+            status.HTTP_401_UNAUTHORIZED,
+            "INVALID_TOKEN",
+            "Could not validate credentials.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
     user = db.get(User, user_id)
     if user is None:
-        raise credentials_error
+        raise_api_error(
+            status.HTTP_401_UNAUTHORIZED,
+            "INVALID_TOKEN",
+            "Could not validate credentials.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
     return user
 

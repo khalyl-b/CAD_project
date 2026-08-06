@@ -1,3 +1,5 @@
+export type ModelUnit = 'millimetres' | 'centimetres' | 'metres' | 'inches'
+
 export interface ModelFile {
   id: string
   project_id: string
@@ -12,6 +14,8 @@ export interface Project {
   id: string
   name: string
   description: string | null
+  model_unit: ModelUnit
+  unit_scale_to_metres: number
   created_at: string
   updated_at: string
   model: ModelFile | null
@@ -21,4 +25,11 @@ export interface Project {
 export interface CreateProjectInput {
   name: string
   description?: string
+  model_unit?: ModelUnit
+}
+
+export interface UpdateProjectInput {
+  name?: string
+  description?: string | null
+  model_unit?: ModelUnit
 }

@@ -1,18 +1,21 @@
 from pathlib import Path
+from urllib.parse import quote
 from uuid import UUID
 
-from fastapi import APIRouter, File, HTTPException, Response, UploadFile, status
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, File, Response, UploadFile, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.api.dependencies import CurrentUser, DbSession
+from app.core.errors import raise_api_error
 from app.models.model_file import ModelFile
 from app.models.project import Project
 from app.schemas.project import ModelFileResponse
 from app.services.model_storage import (
     delete_stored_model,
-    safe_existing_path,
+    iter_stored_model,
+    model_file_exists,
     save_model_upload,
 )
 
@@ -26,9 +29,10 @@ def get_owned_model(model_id: UUID, user_id: UUID, db: DbSession) -> ModelFile:
         .where(ModelFile.id == model_id, Project.owner_id == user_id)
     )
     if model is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Model not found",
+        raise_api_error(
+            status.HTTP_404_NOT_FOUND,
+            "MODEL_NOT_FOUND",
+            "The requested model does not exist.",
         )
     return model
 
@@ -51,14 +55,16 @@ async def upload_model(
         .where(Project.id == project_id, Project.owner_id == current_user.id)
     )
     if project is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Project not found",
+        raise_api_error(
+            status.HTTP_404_NOT_FOUND,
+            "PROJECT_NOT_FOUND",
+            "The requested project does not exist.",
         )
     if project.model_files:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="This project already has a model",
+        raise_api_error(
+            status.HTTP_409_CONFLICT,
+            "MODEL_ALREADY_EXISTS",
+            "This project already has a model.",
         )
 
     (
@@ -102,18 +108,23 @@ def get_model_file(
     model_id: UUID,
     current_user: CurrentUser,
     db: DbSession,
-) -> FileResponse:
+) -> StreamingResponse:
     model = get_owned_model(model_id, current_user.id, db)
-    file_path = safe_existing_path(model.file_path)
-    if not file_path.is_file():
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Model file is missing",
+    if not model_file_exists(model.file_path):
+        raise_api_error(
+            status.HTTP_404_NOT_FOUND,
+            "MODEL_FILE_MISSING",
+            "The model file is missing.",
         )
-    return FileResponse(
-        path=file_path,
+    safe_name = Path(model.original_filename).name
+    return StreamingResponse(
+        iter_stored_model(model.file_path),
         media_type=model.mime_type,
-        filename=Path(model.original_filename).name,
+        headers={
+            "Cache-Control": "private, no-store",
+            "Content-Disposition": f"attachment; filename*=UTF-8''{quote(safe_name)}",
+            "Content-Length": str(model.file_size_bytes),
+        },
     )
 
 

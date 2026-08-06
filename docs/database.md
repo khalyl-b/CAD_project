@@ -1,13 +1,16 @@
-# Day 2 database
+# Production database
 
 ## Relationships
 
 ```text
 User 1 ───── many Projects
+User 1 ───── many authored Issues
+User 1 ───── many created ShareLinks
 Project 1 ── many ModelFiles
+Project 1 ── many Issues
+Project 1 ── many ShareLinks
+ModelFile 1 ─ many Issues
 ```
-
-The first release allows only one uploaded model per project through the application. The table remains ready for later model versions.
 
 ## `users`
 
@@ -26,11 +29,20 @@ id
 owner_id
 name
 description
+model_unit
+unit_scale_to_metres
 created_at
 updated_at
 ```
 
-`owner_id` links each project to its user. Deleting a user deletes that user's projects.
+Allowed model units:
+
+```text
+millimetres  0.001
+centimetres  0.01
+metres       1.0
+inches       0.0254
+```
 
 ## `model_files`
 
@@ -46,7 +58,57 @@ version_number
 uploaded_at
 ```
 
-The API response excludes `storage_filename` and `file_path` because they are internal server details.
+## `issues`
+
+```text
+id
+project_id
+model_file_id
+author_id
+title
+description
+status
+priority
+component_path
+component_name
+position_x
+position_y
+position_z
+normal_x
+normal_y
+normal_z
+camera_position
+camera_target
+created_at
+updated_at
+resolved_at
+```
+
+The essential issue position uses separate numeric columns. Camera position and target use PostgreSQL JSONB in production.
+
+## `share_links`
+
+```text
+id
+project_id
+token_hash
+created_by
+expires_at
+revoked_at
+created_at
+```
+
+`token_hash` is a unique SHA-256 hash. The raw token is returned only when the link is created and is never written to the database.
+
+A link is active when:
+
+```text
+revoked_at is empty
+and
+expires_at is empty or later than the current time
+```
+
+Revocation records a time rather than deleting the row. This preserves an audit trail without allowing the link to be used again.
 
 ## Migration chain
 
@@ -54,4 +116,10 @@ The API response excludes `storage_filename` and `file_path` because they are in
 20260806_0001  users
        ↓
 20260806_0002  projects and model_files
+       ↓
+20260806_0003  issues
+       ↓
+20260806_0004  project measurement units
+       ↓
+20260806_0005  share_links
 ```

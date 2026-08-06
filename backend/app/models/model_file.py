@@ -8,6 +8,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 
 if TYPE_CHECKING:
+    from app.models.issue import Issue
     from app.models.project import Project
 
 
@@ -33,3 +34,8 @@ class ModelFile(Base):
     )
 
     project: Mapped["Project"] = relationship(back_populates="model_files")
+    issues: Mapped[list["Issue"]] = relationship(
+        back_populates="model_file",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )

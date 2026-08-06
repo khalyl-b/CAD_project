@@ -5,12 +5,14 @@ import { Link, useNavigate } from 'react-router-dom'
 import { getApiErrorMessage } from '../api/errors'
 import { createProject } from '../api/projectsApi'
 import { AppHeader } from '../components/AppHeader'
+import type { ModelUnit } from '../types/project'
 
 export function NewProjectPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
+  const [modelUnit, setModelUnit] = useState<ModelUnit>('millimetres')
   const [error, setError] = useState<string | null>(null)
 
   const mutation = useMutation({
@@ -27,7 +29,7 @@ export function NewProjectPage() {
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setError(null)
-    mutation.mutate({ name, description: description || undefined })
+    mutation.mutate({ name, description: description || undefined, model_unit: modelUnit })
   }
 
   return (
@@ -61,6 +63,19 @@ export function NewProjectPage() {
                 rows={5}
                 placeholder="Review of enclosure revision three"
               />
+            </label>
+            <label>
+              Model units
+              <select
+                value={modelUnit}
+                onChange={(event) => setModelUnit(event.target.value as ModelUnit)}
+              >
+                <option value="millimetres">Millimetres (mm)</option>
+                <option value="centimetres">Centimetres (cm)</option>
+                <option value="metres">Metres (m)</option>
+                <option value="inches">Inches (in)</option>
+              </select>
+              <span className="field-help">Choose the units used when the model was exported.</span>
             </label>
             {error && <div className="form-error" role="alert">{error}</div>}
             <div className="form-actions">

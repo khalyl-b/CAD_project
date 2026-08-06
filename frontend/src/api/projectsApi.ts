@@ -1,5 +1,5 @@
 import { api } from './client'
-import type { CreateProjectInput, Project } from '../types/project'
+import type { CreateProjectInput, Project, UpdateProjectInput } from '../types/project'
 
 export async function listProjects(): Promise<Project[]> {
   const response = await api.get<Project[]>('/projects')
@@ -13,6 +13,14 @@ export async function createProject(input: CreateProjectInput): Promise<Project>
 
 export async function getProject(projectId: string): Promise<Project> {
   const response = await api.get<Project>(`/projects/${projectId}`)
+  return response.data
+}
+
+export async function updateProject(
+  projectId: string,
+  input: UpdateProjectInput,
+): Promise<Project> {
+  const response = await api.patch<Project>(`/projects/${projectId}`, input)
   return response.data
 }
 

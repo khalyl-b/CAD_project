@@ -21,6 +21,10 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401 && useAuthStore.getState().accessToken) {
+      sessionStorage.setItem(
+        'collabcad-session-message',
+        'Your session expired. Log in again to continue.',
+      )
       useAuthStore.getState().clearSession()
     }
     return Promise.reject(error)

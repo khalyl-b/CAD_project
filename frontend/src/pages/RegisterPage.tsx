@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
-import axios from 'axios'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 
 import { getCurrentUser, loginUser, registerUser } from '../api/authApi'
+import { getApiErrorMessage } from '../api/errors'
 import { useAuthStore } from '../stores/authStore'
 
 export function RegisterPage() {
@@ -37,12 +37,7 @@ export function RegisterPage() {
       navigate('/projects', { replace: true })
     } catch (caughtError) {
       useAuthStore.getState().clearSession()
-      if (axios.isAxiosError(caughtError)) {
-        const detail = caughtError.response?.data?.detail
-        setError(typeof detail === 'string' ? detail : 'Unable to create the account.')
-      } else {
-        setError('Unable to create the account.')
-      }
+      setError(getApiErrorMessage(caughtError, 'Unable to create the account.'))
     } finally {
       setIsSubmitting(false)
     }
@@ -54,7 +49,7 @@ export function RegisterPage() {
         <span className="brand-mark brand-mark-large" aria-hidden="true">C</span>
         <p className="eyebrow">Start an engineering review</p>
         <h1 id="register-heading">Create your account</h1>
-        <p className="muted">Day 1 provides the secure foundation for CollabCAD.</p>
+        <p className="muted">Create private projects and share read-only engineering reviews.</p>
 
         <form onSubmit={handleSubmit} className="auth-form">
           <label>

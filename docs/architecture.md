@@ -1,47 +1,109 @@
-# Architecture after Day 2
+# Production architecture
 
 ```text
-React + TypeScript website
-        |
-        | JSON and file uploads over HTTPS
-        v
-FastAPI application
-        |
-        | SQLAlchemy
-        v
-PostgreSQL
-
-FastAPI application
-        |
-        | private file access
-        v
-Local upload volume
+Owner browser                         Shared visitor browser
+React + TypeScript                    React + TypeScript
+        |                                      |
+        | signed HTTPS requests                | secret read-only token
+        v                                      v
+                 FastAPI application
+                         |
+          +--------------+---------------+
+          |                              |
+          v                              v
+      PostgreSQL                  Local or S3-compatible model storage
+          |
+          +-- users
+          +-- projects and units
+          +-- model files
+          +-- spatial issues
+          +-- hashed share links
 ```
 
-## Main flow
+## Owner access
 
-1. The user registers or logs in.
-2. The website adds the signed login token to private requests.
-3. The user creates a project.
-4. FastAPI saves the project with the current user's ID.
-5. The user uploads one GLB or glTF file.
-6. The backend checks ownership, extension, emptiness and size.
-7. The file is written under a random filename.
-8. PostgreSQL stores safe model details and the private file location.
-9. Project responses contain model details but never expose the server path.
-10. Model downloads are served only after another ownership check.
+The signed-in owner uses a bearer login token. Every project, model, issue and share-link management route verifies that the resource belongs to that user. A request for another user’s record returns a not-found response rather than revealing that the private record exists.
 
-## Ownership boundary
+## Read-only access
 
-Every project lookup includes both:
+1. The owner asks FastAPI to create a share link.
+2. FastAPI generates a cryptographically random secret token.
+3. The raw token is returned once and placed in the public URL.
+4. Only a SHA-256 hash is stored in PostgreSQL.
+5. A visitor sends the secret token when opening `/shared/{token}`.
+6. FastAPI hashes the supplied token and compares the hash with the stored value.
+7. Expired or revoked links return the same safe unavailable response as invalid links.
+8. The public response contains the project, model metadata and issue data needed for review, but excludes owner email, password data, internal file paths, storage names and issue author IDs.
+
+## Public viewer permissions
+
+The shared viewer allows:
+
+- rotate, pan and zoom,
+- component selection and properties,
+- component-tree navigation,
+- hide, show and isolate,
+- issue viewing and filtering,
+- camera focus on existing issues,
+- distance measurement,
+- grid, wireframe and fullscreen controls.
+
+It does not render controls for:
+
+- model uploads,
+- issue creation,
+- issue editing or deletion,
+- project deletion,
+- unit changes,
+- creating more share links.
+
+The backend still protects all edit routes. Hiding buttons is not treated as a security boundary.
+
+## Share-token storage
 
 ```text
-project ID
-current user ID
+raw token in URL
+      |
+      | SHA-256
+      v
+64-character token_hash in PostgreSQL
 ```
 
-A project owned by another account is returned as not found. Model requests join the model to its project and repeat the same check.
+The raw token cannot be recovered from the database. Listing existing links therefore returns status and expiry information but never reconstructs the full URL.
 
-## Day 2 boundary
+## Model delivery
 
-The model is uploaded and displayed as file information only. Rendering, mesh selection and camera controls begin on Day 3.
+Private owners use `/api/models/{model_id}/file`. Shared visitors use `/api/shared/{token}/model`. Both routes validate access before reading the file, read from the selected storage service and return `Cache-Control: private, no-store`. Local storage also restricts paths to the configured upload directory.
+
+## Error handling
+
+Resource and security errors use this shape:
+
+```json
+{
+  "detail": {
+    "code": "PROJECT_NOT_FOUND",
+    "message": "The requested project does not exist."
+  }
+}
+```
+
+The stable code supports interface decisions while the message remains understandable to users. Normal request-validation errors continue to use FastAPI’s field-level validation response.
+
+## Viewer performance safeguards
+
+- Model blobs are fetched only after access is accepted.
+- Temporary browser object URLs are revoked when the viewer closes or loads another model.
+- Component trees and path maps are memoised from the loaded scene.
+- React state is not updated continuously during pointer movement.
+- Device pixel ratio is limited to `[1, 2]`.
+- Expensive live shadow configuration is kept simple.
+
+
+## Delivery and automation
+
+GitHub Actions runs backend tests against PostgreSQL, frontend tests, the frontend production build and a production container build. When repository deployment is enabled, a successful push to `main` connects to the Oracle server, updates the checked-out files and runs the verified deployment script.
+
+## Storage boundary
+
+`ModelStorage` separates the API from the storage location. `LocalModelStorage` uses the Oracle Docker volume. `S3ModelStorage` supports an S3-compatible bucket without changing the project, issue or sharing routes.

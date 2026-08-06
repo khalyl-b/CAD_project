@@ -1,5 +1,14 @@
 import axios from 'axios'
 
+export function getApiErrorCode(error: unknown): string | null {
+  if (!axios.isAxiosError(error)) return null
+  const detail = error.response?.data?.detail
+  if (detail && typeof detail === 'object' && typeof detail.code === 'string') {
+    return detail.code
+  }
+  return null
+}
+
 export function getApiErrorMessage(error: unknown, fallback: string): string {
   if (!axios.isAxiosError(error)) {
     return fallback
@@ -8,6 +17,10 @@ export function getApiErrorMessage(error: unknown, fallback: string): string {
   const detail = error.response?.data?.detail
   if (typeof detail === 'string') {
     return detail
+  }
+
+  if (detail && typeof detail === 'object' && typeof detail.message === 'string') {
+    return detail.message
   }
 
   if (Array.isArray(detail) && typeof detail[0]?.msg === 'string') {

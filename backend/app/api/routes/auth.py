@@ -1,8 +1,9 @@
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.api.dependencies import CurrentUser, DbSession
+from app.core.errors import raise_api_error
 from app.core.security import create_access_token, hash_password, verify_password
 from app.models.user import User
 from app.schemas.auth import TokenResponse, UserLogin, UserRegister, UserResponse
@@ -20,9 +21,10 @@ def register_user(payload: UserRegister, db: DbSession) -> User:
     normalised_email = payload.email.lower()
     existing_user = db.scalar(select(User).where(User.email == normalised_email))
     if existing_user is not None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="An account already exists for this email address",
+        raise_api_error(
+            status.HTTP_409_CONFLICT,
+            "ACCOUNT_EXISTS",
+            "An account already exists for this email address.",
         )
 
     user = User(
@@ -34,12 +36,13 @@ def register_user(payload: UserRegister, db: DbSession) -> User:
 
     try:
         db.commit()
-    except IntegrityError as exc:
+    except IntegrityError:
         db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="An account already exists for this email address",
-        ) from exc
+        raise_api_error(
+            status.HTTP_409_CONFLICT,
+            "ACCOUNT_EXISTS",
+            "An account already exists for this email address.",
+        )
 
     db.refresh(user)
     return user
@@ -53,9 +56,10 @@ def register_user(payload: UserRegister, db: DbSession) -> User:
 def login(payload: UserLogin, db: DbSession) -> TokenResponse:
     user = db.scalar(select(User).where(User.email == payload.email.lower()))
     if user is None or not verify_password(payload.password, user.password_hash):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect email address or password",
+        raise_api_error(
+            status.HTTP_401_UNAUTHORIZED,
+            "INVALID_CREDENTIALS",
+            "Incorrect email address or password.",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
