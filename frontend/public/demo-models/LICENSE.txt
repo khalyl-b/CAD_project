@@ -1,0 +1,4 @@
+CollabCAD Enclosure Demo Model
+
+Created specifically for the CollabCAD project using simple box geometry.
+Copyright 2026. Released under the MIT License with the rest of this repository.
