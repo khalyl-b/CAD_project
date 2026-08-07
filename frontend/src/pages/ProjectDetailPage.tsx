@@ -231,6 +231,12 @@ export function ProjectDetailPage() {
             <p className="muted">{project.description || 'No description has been added.'}</p>
           </div>
           <div className="project-title-actions">
+            <Link
+              className="button button-primary"
+              to={`/projects/${project.id}/design`}
+            >
+              Design model
+            </Link>
             <button
               className="button button-secondary"
               type="button"

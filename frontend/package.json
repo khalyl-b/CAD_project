@@ -1,7 +1,7 @@
 {
   "name": "collabcad-frontend",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -20,7 +20,8 @@
     "react-router-dom": "^7.18.2",
     "three": "^0.185.1",
     "three-stdlib": "^2.36.1",
-    "zustand": "^5.0.14"
+    "zustand": "^5.0.14",
+    "manifold-3d": "^3.5.1"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^6.9.1",

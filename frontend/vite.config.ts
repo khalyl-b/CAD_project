@@ -6,6 +6,9 @@ export default defineConfig({
   server: {
     port: 5173,
   },
+  optimizeDeps: {
+    exclude: ['manifold-3d'],
+  },
   test: {
     environment: 'jsdom',
     globals: true,

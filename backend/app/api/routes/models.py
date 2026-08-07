@@ -94,6 +94,68 @@ async def upload_model(
     return model
 
 
+@router.put(
+    "/projects/{project_id}/models",
+    response_model=ModelFileResponse,
+    summary="Replace the current model with a new GLB or glTF model",
+)
+async def replace_model(
+    project_id: UUID,
+    current_user: CurrentUser,
+    db: DbSession,
+    file: UploadFile = File(...),
+) -> ModelFile:
+    project = db.scalar(
+        select(Project)
+        .options(selectinload(Project.model_files), selectinload(Project.issues))
+        .where(Project.id == project_id, Project.owner_id == current_user.id)
+    )
+    if project is None:
+        raise_api_error(
+            status.HTTP_404_NOT_FOUND,
+            "PROJECT_NOT_FOUND",
+            "The requested project does not exist.",
+        )
+
+    previous_models = list(project.model_files)
+    previous_paths = [model.file_path for model in previous_models]
+    next_version = max((model.version_number for model in previous_models), default=0) + 1
+
+    (
+        original_filename,
+        storage_filename,
+        file_path,
+        mime_type,
+        file_size,
+    ) = await save_model_upload(file)
+
+    for model in previous_models:
+        db.delete(model)
+
+    replacement = ModelFile(
+        project_id=project.id,
+        original_filename=original_filename,
+        storage_filename=storage_filename,
+        file_path=file_path,
+        mime_type=mime_type,
+        file_size_bytes=file_size,
+        version_number=next_version,
+    )
+    db.add(replacement)
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        delete_stored_model(file_path)
+        raise
+
+    for previous_path in previous_paths:
+        delete_stored_model(previous_path)
+
+    db.refresh(replacement)
+    return replacement
+
+
 @router.get("/models/{model_id}", response_model=ModelFileResponse, summary="Get model details")
 def get_model(
     model_id: UUID,

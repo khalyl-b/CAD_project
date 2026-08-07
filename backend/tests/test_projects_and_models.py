@@ -335,3 +335,36 @@ def test_upload_rejects_mismatched_mime_type(client: TestClient):
     )
 
     assert response.status_code == 400
+
+
+def test_replace_model_removes_old_model_and_increments_version(client: TestClient):
+    headers = create_account(client)
+    project_id = create_project(client, headers).json()["id"]
+    first = upload_glb(client, project_id, headers, content=b"first-model")
+    assert first.status_code == 201
+    first_id = first.json()["id"]
+
+    replacement = client.put(
+        f"/api/projects/{project_id}/models",
+        headers=headers,
+        files={"file": ("designed-model.glb", b"second-model", "model/gltf-binary")},
+    )
+
+    assert replacement.status_code == 200
+    assert replacement.json()["version_number"] == 2
+    assert replacement.json()["original_filename"] == "designed-model.glb"
+    assert client.get(f"/api/models/{first_id}", headers=headers).status_code == 404
+
+
+def test_replace_model_for_unowned_project_fails(client: TestClient):
+    owner_headers = create_account(client, email="owner@example.com")
+    other_headers = create_account(client, email="other@example.com")
+    project_id = create_project(client, owner_headers).json()["id"]
+
+    response = client.put(
+        f"/api/projects/{project_id}/models",
+        headers=other_headers,
+        files={"file": ("designed-model.glb", b"second-model", "model/gltf-binary")},
+    )
+
+    assert response.status_code == 404

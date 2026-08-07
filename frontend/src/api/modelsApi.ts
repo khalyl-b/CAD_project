@@ -18,3 +18,13 @@ export async function getModelFileBlob(modelId: string): Promise<Blob> {
   })
   return response.data
 }
+
+export async function replaceModel(projectId: string, file: File): Promise<ModelFile> {
+  const data = new FormData()
+  data.append('file', file)
+
+  const response = await api.put<ModelFile>(`/projects/${projectId}/models`, data, {
+    timeout: 120_000,
+  })
+  return response.data
+}

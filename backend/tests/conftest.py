@@ -20,6 +20,7 @@ from app import models  # noqa: F401
 from app.db.base import Base
 from app.db.session import SessionLocal, engine
 from app.main import app
+from app.models.design_document import DesignDocument
 from app.models.issue import Issue
 from app.models.model_file import ModelFile
 from app.models.project import Project
@@ -43,6 +44,7 @@ def database_schema():
 def clean_database():
     with SessionLocal() as session:
         session.execute(delete(ShareLink))
+        session.execute(delete(DesignDocument))
         session.execute(delete(Issue))
         session.execute(delete(ModelFile))
         session.execute(delete(Project))

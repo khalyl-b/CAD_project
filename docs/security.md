@@ -10,6 +10,13 @@ Login tokens expire after the configured time. The current demonstration stores 
 
 Every private project, model, issue and share-link action checks the signed-in user's ID. A user cannot access another user's project by guessing its ID.
 
+
+## Editable designs
+
+Design documents are ownership-protected like projects. The server validates node count, IDs, dimensions, transforms, boolean references, graph cycles and total JSON size before saving. Each save includes the revision it was based on so a stale browser tab cannot silently overwrite a newer design.
+
+Design Mode runs solid operations in the browser; the server stores the editable instructions rather than trusting a client-generated mesh as the only source of truth.
+
 ## Uploaded models
 
 The backend:

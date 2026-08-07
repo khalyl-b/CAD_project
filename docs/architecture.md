@@ -18,11 +18,32 @@ React + TypeScript                    React + TypeScript
           +-- model files
           +-- spatial issues
           +-- hashed share links
+          +-- editable design documents
 ```
 
 ## Owner access
 
 The signed-in owner uses a bearer login token. Every project, model, issue and share-link management route verifies that the resource belongs to that user. A request for another user’s record returns a not-found response rather than revealing that the private record exists.
+
+
+## Design Mode
+
+The signed-in owner can open `/projects/{project_id}/design`. The browser stores the current editable design as a graph of primitive and boolean nodes. Manifold runs as WebAssembly in the browser to generate reliable solid joins and cuts. Three.js displays the generated geometry and exports the final visible solids to GLB.
+
+```text
+Editable JSON design
+       |
+       +--> PostgreSQL save/reload
+       |
+       +--> Manifold WASM --> Three.js geometry --> Design viewport
+                                           |
+                                           +--> GLTFExporter --> GLB
+                                                                  |
+                                                                  +--> download
+                                                                  +--> Review Mode
+```
+
+A saved design uses optimistic revision checking. If two browser tabs start from the same revision, the first save succeeds and increments the revision; the second receives a conflict instead of overwriting the first save.
 
 ## Read-only access
 

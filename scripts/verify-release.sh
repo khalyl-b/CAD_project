@@ -21,7 +21,7 @@ COMPOSE=(docker compose --env-file .env.production -f docker-compose.prod.yml)
 
 migration="$(${COMPOSE[@]} exec -T backend alembic current)"
 echo "$migration"
-if [[ "$migration" != *"20260806_0005 (head)"* ]]; then
+if [[ "$migration" != *"20260807_0006 (head)"* ]]; then
   echo "Unexpected migration state."
   exit 1
 fi

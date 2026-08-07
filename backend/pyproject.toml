@@ -1,6 +1,6 @@
 [project]
 name = "collabcad-backend"
-version = "1.0.0"
+version = "1.1.0"
 description = "FastAPI backend for CollabCAD"
 requires-python = ">=3.12"
 

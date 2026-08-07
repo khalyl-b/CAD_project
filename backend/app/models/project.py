@@ -8,6 +8,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 
 if TYPE_CHECKING:
+    from app.models.design_document import DesignDocument
     from app.models.issue import Issue
     from app.models.model_file import ModelFile
     from app.models.share_link import ShareLink
@@ -73,6 +74,12 @@ class Project(Base):
         cascade="all, delete-orphan",
         passive_deletes=True,
         order_by="ShareLink.created_at",
+    )
+    design_document: Mapped["DesignDocument | None"] = relationship(
+        back_populates="project",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        uselist=False,
     )
 
     @property

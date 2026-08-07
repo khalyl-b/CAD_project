@@ -9,6 +9,7 @@ User 1 ───── many created ShareLinks
 Project 1 ── many ModelFiles
 Project 1 ── many Issues
 Project 1 ── many ShareLinks
+Project 1 ── zero or one DesignDocument
 ModelFile 1 ─ many Issues
 ```
 
@@ -86,6 +87,20 @@ resolved_at
 
 The essential issue position uses separate numeric columns. Camera position and target use PostgreSQL JSONB in production.
 
+
+## `design_documents`
+
+```text
+id
+project_id
+document
+revision
+created_at
+updated_at
+```
+
+`document` stores the editable solid-design graph as JSONB in PostgreSQL. A project has at most one current editable document. `revision` increments on each save and is checked before updates so an older browser tab cannot silently overwrite a newer save.
+
 ## `share_links`
 
 ```text
@@ -122,4 +137,6 @@ Revocation records a time rather than deleting the row. This preserves an audit 
 20260806_0004  project measurement units
        ↓
 20260806_0005  share_links
+       ↓
+20260807_0006  design_documents
 ```
